@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+out/
+*.iconset/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Secrets and local settings (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.provisionprofile
+
+# OS / editor files
+.DS_Store
+.vscode/
+.idea/

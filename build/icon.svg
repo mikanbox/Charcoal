@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- macOS icon grid: 824px rounded square centered in 1024px canvas -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#21262d"/>
+      <stop offset="1" stop-color="#0d1117"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#3d444d" stroke-width="3"/>
+  <!-- Markdown mark: M + down arrow -->
+  <path d="M250 610 V330 h70 l80 100 80-100 h70 v280 h-70 V440 l-80 100 -80-100 v170 z" fill="#e6edf3"/>
+  <path d="M690 330 h70 v150 h70 l-105 130 -105-130 h70 z" fill="#e6edf3"/>
+  <!-- Terminal prompt ">_" -->
+  <path d="M270 700 l70 45 -70 45" fill="none" stroke="#3fb950" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="380" y="772" width="150" height="34" rx="17" fill="#3fb950"/>
+</svg>

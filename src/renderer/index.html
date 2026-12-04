@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!-- CSP is sent as a response header by main.js (protocol.handle). -->
+  <title>Untitled</title>
+  <link rel="stylesheet" href="vendor/xterm.css">
+  <link rel="stylesheet" href="style.css">
+  <!-- Not applied here; renderer.js inlines its rules into the preview. -->
+  <link id="gh-md-css" rel="stylesheet" href="vendor/github-markdown.css" media="not all">
+</head>
+<body>
+  <header id="toolbar">
+    <button class="icon-btn" data-cmd="openFolder" aria-label="フォルダを開く" data-tip="フォルダを開く (⇧⌘O)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 3.5h4l1.5 1.5h7v7.75a.75.75 0 0 1-.75.75H2.5a.75.75 0 0 1-.75-.75z"/></svg></button>
+    <span class="sep"></span>
+    <button class="icon-btn" data-cmd="new" aria-label="新規" data-tip="新規 (⌘N)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.75h6l3 3v9.5h-9z M9.5 1.75v3h3"/></svg></button>
+    <button class="icon-btn" data-cmd="newArticle" aria-label="新規記事" data-tip="新規記事 (⇧⌘N)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.75h6l3 3v9.5h-9z M9.5 1.75v3h3 M5.5 8h5 M5.5 10.5h5 M5.5 5.5h2"/></svg></button>
+    <button class="icon-btn" data-cmd="open" aria-label="開く" data-tip="開く (⌘O)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.75h6l3 3v9.5h-9z M9.5 1.75v3h3 M8 12V7 M5.75 9.25 8 7l2.25 2.25"/></svg></button>
+    <span class="sep"></span>
+    <button class="icon-btn" data-cmd="save" aria-label="保存" data-tip="保存 (⌘S)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 2.25h9l2.5 2.5v9h-11.5z M5 2.25v3.5h5.5v-3.5 M5 13.75v-4.5h6v4.5"/></svg></button>
+    <button class="icon-btn" data-cmd="saveAs" aria-label="別名で保存" data-tip="別名で保存 (⇧⌘S)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.5 13.75H2.25V2.25h9l2.5 2.5V7 M5 2.25v3.5h5.5v-3.5 M9 14.25l.5-2 4-4 1.5 1.5-4 4z"/></svg></button>
+    <span id="folderpath"></span>
+    <span id="filename">Untitled</span>
+    <span id="status"></span>
+  </header>
+  <div id="workspace">
+    <nav id="tree" aria-label="フォルダ">
+      <div class="pane-header"><span class="pane-title" id="tree-title">フォルダ</span></div>
+      <div id="tree-body">
+        <div class="tree-empty"><p>フォルダが開かれていません</p><button data-cmd="openFolder">フォルダを開く</button></div>
+      </div>
+    </nav>
+    <!-- Splitters resize data-target by setting data-var; data-sign is -1 when the pane is after the splitter. -->
+    <div class="splitter" role="separator" tabindex="0" aria-label="フォルダの幅" data-target="tree" data-var="--tree-w" data-sign="1"></div>
+    <div id="right">
+      <main id="top">
+        <textarea id="editor" spellcheck="false" placeholder="# Markdown"></textarea>
+        <div class="splitter" role="separator" tabindex="0" aria-label="プレビューの幅" data-target="preview-pane" data-var="--preview-w" data-sign="-1"></div>
+        <section id="preview-pane" class="pane">
+          <div class="pane-header"><span class="pane-title">プレビュー</span><button class="pane-toggle" data-cmd="togglePreview" aria-expanded="true" title="プレビューを閉じる (Cmd+P)"><span class="chev">›</span></button></div>
+          <!-- No allow-scripts / allow-same-origin: nothing in the preview can run. -->
+          <iframe id="preview" class="pane-body" sandbox="" title="preview"></iframe>
+        </section>
+      </main>
+      <div class="splitter horizontal" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="ターミナルの高さ" data-target="terminal-pane" data-var="--term-h" data-sign="-1"></div>
+      <section id="terminal-pane" class="pane">
+        <div class="pane-header"><span class="pane-title">ターミナル</span><button class="pane-toggle" data-cmd="toggleTerminal" aria-expanded="true" title="ターミナルを閉じる (Cmd+J)"><span class="chev">›</span></button></div>
+        <div id="terminal" class="pane-body"></div>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="renderer.js"></script>
+</body>
+</html>

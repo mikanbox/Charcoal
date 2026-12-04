@@ -1,0 +1,109 @@
+/* GitHub (Primer) palette; light/dark follows the OS. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --bg-subtle: #f6f8fa; --bg-hover: #eff2f5;
+  --fg: #1f2328; --fg-muted: #59636e; --border: #d1d9e0;
+  --accent: #0969da; --accent-bg: #ddf4ff; --ok: #1a7f37; --err: #d1242f;
+  --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --anim: 200ms ease; --header: 28px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --bg-subtle: #151b23; --bg-hover: #262c36;
+    --fg: #e6edf3; --fg-muted: #9198a1; --border: #3d444d;
+    --accent: #4493f8; --accent-bg: #1f2d40; --ok: #3fb950; --err: #f85149;
+  }
+}
+@media (prefers-reduced-motion: reduce) { :root { --anim: 0s; } }
+
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body { display: flex; flex-direction: column; font: 13px var(--ui-font); }
+.hidden { display: none !important; }
+button { font: 12px var(--ui-font); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 12px; }
+button:hover { background: var(--bg-hover); }
+
+/* Layout: folder pane | right column (editor + preview, terminal). */
+#workspace, #top { flex: 1; display: flex; min-height: 0; }
+#right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#editor { flex: 1; min-width: 0; resize: none; border: 0; outline: none; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.6 var(--mono); }
+
+/* Toolbar doubles as the title bar (titleBarStyle: hiddenInset): draggable, room for traffic lights. */
+#toolbar {
+  flex: none; display: flex; align-items: center; gap: 6px; height: 40px; box-sizing: border-box; padding: 0 10px 0 80px;
+  position: relative; z-index: 10; background: var(--bg-subtle); border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag; user-select: none;
+}
+#toolbar button { -webkit-app-region: no-drag; }
+.sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
+#folderpath, #filename { margin-left: 8px; color: var(--fg-muted); white-space: nowrap; }
+/* rtl cuts long paths at the start, keeping the folder name. */
+#folderpath { font: 12px var(--mono); max-width: 40%; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+#status { margin-left: auto; color: var(--ok); }
+#status.error { color: var(--err); }
+
+/* Icon buttons with an immediate CSS tooltip. */
+.icon-btn { position: relative; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; color: var(--fg-muted); }
+.icon-btn:hover { color: var(--fg); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; background: var(--fg); color: var(--bg);
+  opacity: 0; pointer-events: none; transition: opacity 100ms;
+}
+.icon-btn:first-child::after { left: 0; transform: none; }
+.icon-btn:hover::after, .icon-btn:focus-visible::after { opacity: 1; }
+
+/* Panes: a header with a toggle; collapsed, only the header (a 28px strip) remains. */
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+.pane, #tree { box-sizing: border-box; } /* sizes set by splitters include the border */
+.pane-header {
+  flex: none; display: flex; align-items: center; height: var(--header); box-sizing: border-box; padding: 0 4px 0 10px;
+  background: var(--bg-subtle); color: var(--fg-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; user-select: none;
+}
+.pane-title { flex: 1; white-space: nowrap; overflow: hidden; }
+.pane-toggle { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--fg-muted); font-size: 16px; }
+.pane-toggle:hover { color: var(--fg); }
+.chev { display: inline-block; transition: transform var(--anim); }
+.pane-body { flex: 1; min-width: 0; min-height: 0; border: 0; transition: opacity var(--anim); }
+.pane.collapsed .pane-body { opacity: 0; }
+
+#preview-pane { flex: 0 0 var(--preview-w, 45%); border-left: 1px solid var(--border); transition: flex-basis var(--anim); }
+#preview-pane.collapsed { flex-basis: var(--header); }
+#preview-pane.collapsed .pane-header { flex-direction: column; height: 100%; padding: 4px 0; }
+#preview-pane.collapsed .pane-toggle { order: -1; }
+#preview-pane.collapsed .pane-title { flex: none; writing-mode: vertical-rl; margin-top: 6px; }
+#preview-pane.collapsed .chev { transform: rotate(180deg); }
+
+#terminal-pane { flex: none; height: var(--term-h, 35%); border-top: 1px solid var(--border); transition: height var(--anim); }
+#terminal-pane.collapsed { height: var(--header); }
+#terminal-pane .chev { transform: rotate(90deg); }
+#terminal-pane.collapsed .chev { transform: rotate(-90deg); }
+#terminal { padding: 4px 8px; box-sizing: border-box; }
+
+/* Splitters: 6px grab area on the border; hidden next to a collapsed pane. */
+.splitter { flex: none; position: relative; z-index: 2; width: 6px; margin: 0 -3px; cursor: col-resize; outline: none; }
+.splitter.horizontal { width: auto; height: 6px; margin: -3px 0; cursor: row-resize; }
+.splitter::after { content: ""; position: absolute; inset: 0 2px; transition: background-color 120ms; }
+.splitter.horizontal::after { inset: 2px 0; }
+.splitter:hover::after, .splitter:focus-visible::after { background: var(--accent); }
+.splitter:has(+ .pane.collapsed) { display: none; }
+/* While dragging: no animation or selection; the iframe must not take pointer events. */
+body.resizing { user-select: none; }
+body.resizing-x { cursor: col-resize; }
+body.resizing-y { cursor: row-resize; }
+body.resizing #preview-pane, body.resizing #terminal-pane { transition: none; }
+body.resizing iframe { pointer-events: none; }
+
+/* Folder tree */
+#tree { flex: none; width: var(--tree-w, 220px); display: flex; flex-direction: column; background: var(--bg-subtle); border-right: 1px solid var(--border); }
+#tree .pane-header { border-bottom: 1px solid var(--border); }
+#tree-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+#tree ul { list-style: none; margin: 0; padding-left: 12px; }
+#tree-body > ul { padding-left: 4px; }
+.tree-empty { padding: 16px 12px; color: var(--fg-muted); text-align: center; }
+.tree-empty p { margin: 0 0 10px; }
+.tree-row { padding: 2px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-row:hover { background: var(--bg-hover); }
+.tree-row.active { background: var(--accent-bg); color: var(--accent); }
