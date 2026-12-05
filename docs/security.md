@@ -12,6 +12,7 @@
 | Arbitrary files are read or written over IPC | The page never sends paths. Only paths chosen in OS dialogs are used. Files are limited to 10 MB. |
 | The folder tree reads files outside the chosen folder | The page only gets random IDs issued by the main process. Every listing and read resolves symlinks with `realpath` and rejects paths outside the folder. Only `.md`, `.markdown` and `.txt` open. Hidden files are not listed. |
 | The custom protocol serves arbitrary files | `app://` serves only files on a fixed allowlist. |
+| Hybrid view shows rendered Markdown next to the editor | The rendered parts are DOMPurify-sanitized HTML in iframes with `sandbox="allow-same-origin"` and **no** `allow-scripts`, so nothing inside can run even if sanitizing failed. `allow-same-origin` is there only so the page can measure their height and receive clicks. The preview pane keeps the stricter `sandbox=""`. |
 | Navigation, new windows, webviews, permission requests | All denied. |
 | IPC from other frames | Only requests from the main frame of `app://local` are accepted. |
 | Exposure on the network | No listening ports. The PTY runs inside the main process. |

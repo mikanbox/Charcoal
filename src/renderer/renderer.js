@@ -2,6 +2,7 @@ import { Terminal } from './vendor/xterm.mjs';
 import { FitAddon } from './vendor/addon-fit.mjs';
 import { marked } from './vendor/marked.esm.js';
 import DOMPurify from './vendor/purify.es.mjs';
+import { createHybrid } from './hybrid.js';
 
 const api = window.api;
 const $ = (id) => document.getElementById(id);
@@ -29,9 +30,11 @@ function frontMatter(src) {
   return [table, src.slice(m[0].length)];
 }
 
+const sanitize = (h) => DOMPurify.sanitize(h, { FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed'] });
+
 function renderPreview() {
   const [meta, body] = frontMatter(editor.value);
-  const html = DOMPurify.sanitize(meta + marked.parse(body), { FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed'] });
+  const html = sanitize(meta + marked.parse(body));
   preview.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>${css}` +
     'body{margin:0;padding:16px 24px;min-height:100vh;box-sizing:border-box}.markdown-body .front-matter{font-size:12px;margin-bottom:24px}.markdown-body .front-matter th{text-align:left;white-space:nowrap}' +
     `</style><body class="markdown-body">${html}</body>`;
@@ -69,8 +72,8 @@ new ResizeObserver(fit).observe($('terminal'));
 requestAnimationFrame(startTerminal);
 
 // ---- Panes ----
-function togglePane(pane, label, key) {
-  const collapsed = pane.classList.toggle('collapsed');
+function togglePane(pane, label, key, force) {
+  const collapsed = pane.classList.toggle('collapsed', force);
   pane.querySelector('.pane-body').inert = collapsed;
   const btn = pane.querySelector('.pane-toggle');
   btn.setAttribute('aria-expanded', String(!collapsed));
@@ -102,6 +105,34 @@ for (const sp of document.querySelectorAll('.splitter')) {
   });
 }
 
+// ---- View modes: editor | split | preview | hybrid ----
+const VIEWS = ['editor', 'split', 'preview', 'hybrid'];
+let view = 'split';
+const nInput = $('hy-n');
+try { nInput.value = localStorage.getItem('charcoal.hybridN') ?? nInput.value; } catch {}
+const getN = () => { const v = parseInt(nInput.value, 10); return Number.isFinite(v) ? Math.max(0, Math.min(50, v)) : 3; };
+const hybrid = createHybrid({
+  root: $('hybrid'), editor, marked, sanitize, getCss: () => css, getN,
+  renderFront: (raw) => frontMatter(raw)[0],
+  onEdit: () => { if (!dirty) { dirty = true; showName(); } },
+});
+nInput.addEventListener('change', () => {
+  try { localStorage.setItem('charcoal.hybridN', String(getN())); } catch {}
+  hybrid.setN();
+});
+
+async function setView(next) {
+  if (!VIEWS.includes(next) || next === view) return;
+  if (view === 'hybrid') { const c = hybrid.leave(); editor.setSelectionRange(c, c); }
+  view = next;
+  $('top').dataset.view = next;
+  togglePane(previewPane, 'プレビュー', 'Cmd+P', next === 'editor'); // "editor" = preview collapsed
+  for (const b of document.querySelectorAll('[data-cmd^="view:"]')) b.setAttribute('aria-pressed', String(b.dataset.cmd === `view:${next}`));
+  $('hy-n-wrap').classList.toggle('hidden', next !== 'hybrid');
+  if (next === 'hybrid') await hybrid.enter(editor.selectionStart);
+  else { renderPreview(); if (next !== 'preview') editor.focus(); }
+}
+
 // ---- Document state ----
 let dirty = false, savedName = 'Untitled', activeRow = null, activeKey = null;
 const expanded = new Set(); // folder keys ("a/b") kept open when the tree is rebuilt
@@ -115,7 +146,7 @@ editor.addEventListener('input', () => { if (!dirty) { dirty = true; showName();
 // key = path inside the opened folder ("dir/file.md"), used to restore the highlight after a refresh.
 function setActive(row, key = null) { activeRow?.classList.remove('active'); activeRow = row; activeKey = key; row?.classList.add('active'); }
 function showDoc(r, msg = `開きました: ${r.name}`) {
-  editor.value = r.text; renderPreview();
+  editor.value = r.text; renderPreview(); hybrid.refresh(0);
   savedName = r.name; dirty = false; showName(); status(msg);
 }
 
@@ -166,13 +197,16 @@ async function gitAction(label, fn) {
 // ---- Commands (toolbar, pane headers, menu) ----
 async function run(cmd) {
   try {
-    if (cmd === 'new' || cmd === 'newArticle' || cmd === 'newArticleAs') {
+    if (cmd.startsWith('view:')) {
+      await setView(cmd.slice(5));
+    } else if (cmd === 'new' || cmd === 'newArticle' || cmd === 'newArticleAs') {
       if (!discardOk()) return;
       const r = await (cmd === 'new' ? api.newFile() : api.newArticle(cmd === 'newArticleAs' ? 'dialog' : undefined));
       if (!r) return;
       showDoc(r, cmd === 'new' ? '新規作成' : `記事を作成しました: ${r.name}`); setActive(null, r.key ?? null);
       if (cmd !== 'new') await refreshTree();
-      editor.focus(); editor.setSelectionRange(r.text.length, r.text.length);
+      editor.setSelectionRange(r.text.length, r.text.length);
+      if (view === 'hybrid') { hybrid.refresh(r.text.length); hybrid.focus(); } else editor.focus();
     } else if (cmd === 'open') {
       const r = discardOk() && await api.openFile();
       if (r) { showDoc(r); setActive(null); }
@@ -209,7 +243,8 @@ async function run(cmd) {
         status(r ? r.text : 'キャンセルしました', r ? !r.ok : false);
       });
     } else if (cmd === 'togglePreview') {
-      togglePane(previewPane, 'プレビュー', 'Cmd+P');
+      // Close the preview (split -> editor, preview -> editor), or open it again (editor/hybrid -> split).
+      await setView(view === 'split' || view === 'preview' ? 'editor' : 'split');
     } else if (cmd === 'toggleTerminal') {
       (togglePane(terminalPane, 'ターミナル', 'Cmd+J') ? term : editor).focus();
     }

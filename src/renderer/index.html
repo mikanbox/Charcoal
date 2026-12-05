@@ -21,6 +21,14 @@
     <button class="icon-btn" data-cmd="saveAs" aria-label="別名で保存" data-tip="別名で保存 (⇧⌘S)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.5 13.75H2.25V2.25h9l2.5 2.5V7 M5 2.25v3.5h5.5v-3.5 M9 14.25l.5-2 4-4 1.5 1.5-4 4z"/></svg></button>
     <span class="sep"></span>
     <button class="icon-btn" data-cmd="pull" aria-label="pull" data-tip="git pull (⇧⌘L)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8 M4.75 7 8 10.25 11.25 7 M2.5 13.5h11"/></svg></button>
+    <span class="sep"></span>
+    <div id="views" role="group" aria-label="表示モード">
+      <button class="seg" data-cmd="view:editor" aria-pressed="false" title="編集のみ (⌘1)">編集</button>
+      <button class="seg" data-cmd="view:split" aria-pressed="true" title="編集とプレビュー (⌘2)">2画面</button>
+      <button class="seg" data-cmd="view:preview" aria-pressed="false" title="プレビューのみ (⌘3)">プレビュー</button>
+      <button class="seg" data-cmd="view:hybrid" aria-pressed="false" title="カーソルの前後だけ生、ほかは表示 (⌘4)">ハイブリッド</button>
+    </div>
+    <label id="hy-n-wrap" class="hidden" title="カーソルの前後これだけの行を、ブロック単位で生のまま表示します">前後 <input id="hy-n" type="number" min="0" max="50" value="3" aria-label="生で表示する前後の行数"> 行</label>
     <span id="folderpath"></span>
     <span id="filename">Untitled</span>
     <span id="status"></span>
@@ -44,6 +52,12 @@
           <!-- No allow-scripts / allow-same-origin: nothing in the preview can run. -->
           <iframe id="preview" class="pane-body" sandbox="" title="preview"></iframe>
         </section>
+        <!-- Hybrid view: rendered above, raw lines around the caret, rendered below. No allow-scripts: nothing in the frames can run. -->
+        <div id="hybrid">
+          <iframe id="hy-top" class="hy-frame hidden" sandbox="allow-same-origin" title="カーソルより上（表示）"></iframe>
+          <textarea id="hy-edit" spellcheck="false" aria-label="カーソル周辺の Markdown"></textarea>
+          <iframe id="hy-bottom" class="hy-frame hidden" sandbox="allow-same-origin" title="カーソルより下（表示）"></iframe>
+        </div>
       </main>
       <div class="splitter horizontal" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="ターミナルの高さ" data-target="terminal-pane" data-var="--term-h" data-sign="-1"></div>
       <section id="terminal-pane" class="pane">
