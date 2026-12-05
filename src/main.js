@@ -2,12 +2,13 @@
 // Main process: owns file I/O, the PTY and window policy. The sandboxed renderer only
 // reaches the IPC handlers below, and never sends file paths.
 
-const { app, BrowserWindow, ipcMain, dialog, protocol, session, Menu, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, session, Menu, nativeTheme, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const pty = require('node-pty');
+const git = require('./git');
 
 const ROOT = path.join(__dirname, '..');
 const MAX_FILE = 10 * 1024 * 1024;
@@ -103,12 +104,29 @@ function articleTemplate(name, d = new Date()) {
   return `---\ntitle: "${title}"\ndate: ${date}\ndraft: true\nshowTableOfContents: true\ntype: post\ntags: []\n---\n\n`;
 }
 
-handle('file:newArticle', async () => {
+// One click: with a folder open, the file is created right away as new-post-<timestamp>.md,
+// next to the open document (or in the folder root). Without a folder, or with mode "dialog",
+// the user picks the name. Never overwrites.
+handle('file:newArticle', async (mode) => {
+  if (rootPath && mode !== 'dialog') {
+    let dir = rootPath;
+    if (currentPath) {
+      try { const d = await fs.realpath(path.dirname(currentPath)); if (inRoot(d)) dir = d; } catch {}
+    }
+    const base = `new-post-${git.stamp()}`;
+    for (let i = 0; i < 100; i++) { // same second twice: -1, -2, ...
+      const target = path.join(dir, `${base}${i ? `-${i}` : ''}.md`);
+      const text = articleTemplate('new-post');
+      try { await fs.writeFile(target, text, { encoding: 'utf8', flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') continue; throw e; } // never overwrite
+      return { name: setDoc(target), text, key: path.relative(rootPath, target).split(path.sep).join('/') };
+    }
+    throw new Error('ファイル名を決められません');
+  }
   const r = await saveDialog({ title: 'New Article', defaultPath: path.join(defaultDir(), 'new-post.md') });
   if (r.canceled || !r.filePath) return null;
   const text = articleTemplate(path.basename(r.filePath, path.extname(r.filePath)));
   await fs.writeFile(r.filePath, text, { encoding: 'utf8', flag: 'wx' }); // never overwrite
-  return { name: setDoc(r.filePath), text };
+  return { name: setDoc(r.filePath), text, key: null };
 });
 
 // ---- Folder tree: renderer gets random ids only; every access re-resolves symlinks ----
@@ -159,11 +177,79 @@ handle('folder:open', async () => {
 
 handle('folder:list', (id) => listDir(lookup(id, true)));
 
+// Re-list the root (after a new file or a pull). Old ids are dropped; the renderer rebuilds the tree.
+handle('folder:refresh', async () => {
+  if (!rootPath) return null;
+  treeIds.clear();
+  return listDir(rootPath);
+});
+
 handle('folder:openFile', async (id) => {
   const real = await realInRoot(lookup(id, false));
   if (!TEXT_EXTS.includes(path.extname(real).toLowerCase())) throw new Error('unsupported file type');
   return openDoc(real);
 });
+
+// ---- Git: only on a button press; fixed commands, see git.js ----
+let gitBusy = false;
+const firstLine = (e) => String(e.message || e).split('\n')[0];
+const showError = (message, detail) => dialog.showMessageBox(win, { type: 'error', message, detail, buttons: ['閉じる'], noLink: true });
+
+async function gitTask(fn) {
+  if (gitBusy) return { ok: false, text: '別の git 操作を実行中です' };
+  gitBusy = true;
+  try { return await fn(); } finally { gitBusy = false; }
+}
+
+handle('git:pull', () => gitTask(async () => {
+  const cwd = rootPath ?? (currentPath && path.dirname(currentPath));
+  if (!cwd) return { ok: false, text: 'フォルダを開いてください' };
+  try {
+    const text = await git.pull(cwd);
+    let doc = null; // the open file may have changed on disk
+    if (currentPath) { try { doc = await openDoc(currentPath); } catch {} }
+    return { ok: true, text, doc };
+  } catch (e) {
+    await showError('pull できませんでした', e.message);
+    return { ok: false, text: firstLine(e) };
+  }
+}));
+
+// The confirmation lives here, not in the renderer: a compromised page cannot skip it.
+async function publish() {
+  if (!currentPath) return { ok: false, text: '先に保存してください' };
+  let p;
+  try { p = await git.plan(currentPath); } catch (e) { await showError('公開できません', e.message); return { ok: false, text: firstLine(e) }; }
+  const refuse = (detail) => showError('公開できません', detail).then(() => ({ ok: false, text: detail.split('\n')[0] }));
+  if (p.state === 'clean') return refuse('このファイルに未コミットの変更がありません\n（.gitignore で除外されている場合も同じ表示になります）');
+  if (p.branch !== p.base) return refuse(`${p.base} 以外のブランチ（${p.branch}）にいます\nターミナルで ${p.base} に切り替えてください`);
+
+  const draft = /^draft:\s*true\s*$/m.test((await fs.readFile(p.file, 'utf8').catch(() => '')).match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '');
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question', noLink: true, defaultId: 2, cancelId: 2, // Enter = cancel
+    buttons: ['PR を作る（新しいブランチ）', `${p.base} に直接 push`, 'やめる'],
+    message: `「${p.name}」を公開します`,
+    detail: `リポジトリ: ${path.basename(p.top)}\nファイル: ${p.rel}（${p.state === 'new' ? '新規' : '変更'}）\n現在のブランチ: ${p.branch}\n` +
+      `コミット: ${p.message}\n\nPR: ${p.prBranch} を作って push し、${p.base} 宛の PR を作成します。以降はそのブランチに留まります。\n` +
+      `直接: ${p.base} に commit して push します。` + (draft ? '\n\n⚠ draft: true のままです。サイトには表示されません。' : ''),
+  });
+  if (response === 2) return null;
+
+  try {
+    if (response === 0) {
+      const url = await git.pushPr(p);
+      const r = await dialog.showMessageBox(win, { type: 'info', noLink: true, defaultId: 1, cancelId: 1, buttons: ['URL をコピー', '閉じる'], message: 'PR を作成しました', detail: url });
+      if (r.response === 0) clipboard.writeText(url);
+      return { ok: true, text: `PR を作成しました: ${url}` };
+    }
+    await git.pushMain(p);
+    return { ok: true, text: `${p.base} に push しました` };
+  } catch (e) {
+    await showError(response === 0 ? 'PR を作れませんでした' : 'push できませんでした', e.message);
+    return { ok: false, text: firstLine(e) };
+  }
+}
+handle('git:publish', () => gitTask(publish));
 
 // ---- Terminal: the user's login shell ----
 const dim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
@@ -201,12 +287,16 @@ function buildMenu() {
     { role: 'appMenu' },
     { label: 'File', submenu: [
       item('New', 'CmdOrCtrl+N', 'new'),
-      item('New Article…', 'Shift+CmdOrCtrl+N', 'newArticle'),
+      item('New Article', 'Shift+CmdOrCtrl+N', 'newArticle'),
+      item('New Article As…', null, 'newArticleAs'),
       { type: 'separator' },
       item('Open…', 'CmdOrCtrl+O', 'open'),
       item('Open Folder…', 'Shift+CmdOrCtrl+O', 'openFolder'),
       item('Save', 'CmdOrCtrl+S', 'save'),
       item('Save As…', 'Shift+CmdOrCtrl+S', 'saveAs'),
+      { type: 'separator' },
+      item('Pull', 'Shift+CmdOrCtrl+L', 'pull'),
+      item('Publish…', null, 'publish'), // no shortcut on purpose
       { type: 'separator' },
       { role: 'close' },
     ] },

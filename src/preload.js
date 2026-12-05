@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('api', {
   saveAs: invoke('file:saveAs'),
   openFolder: invoke('folder:open'),
   listFolder: invoke('folder:list'),     // folder id issued by main
+  refreshFolder: invoke('folder:refresh'),
+  pull: invoke('git:pull'),
+  publish: invoke('git:publish'),        // main asks for confirmation itself
   openTreeFile: invoke('folder:openFile'), // file id issued by main
   onMenu: (fn) => { listeners.menu = fn; },
   pty: {
