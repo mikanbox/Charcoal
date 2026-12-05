@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..');
     prune: true,
     // node-pty's .node binary and spawn-helper must live outside the asar to be loaded/executed.
     asar: { unpackDir: 'node_modules/node-pty' },
-    ignore: [/^\/(dist|build|scripts)(\/|$)/, /^\/README\.md$/, /^\/\.git/],
+    ignore: [/^\/(dist|build|docs|scripts)(\/|$)/, /^\/README\.md$/, /^\/\.git/],
   });
 
   const appPath = path.join(outDir, 'Charcoal.app');

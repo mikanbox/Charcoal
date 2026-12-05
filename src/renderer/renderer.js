@@ -103,7 +103,8 @@ for (const sp of document.querySelectorAll('.splitter')) {
 }
 
 // ---- Document state ----
-let dirty = false, savedName = 'Untitled', activeRow = null;
+let dirty = false, savedName = 'Untitled', activeRow = null, activeKey = null;
+const expanded = new Set(); // folder keys ("a/b") kept open when the tree is rebuilt
 const showName = () => { $('filename').textContent = savedName + (dirty ? ' •' : ''); };
 function status(msg, error = false) { $('status').textContent = msg; $('status').classList.toggle('error', error); }
 // invoke() wraps main errors as "Error invoking remote method ...: Error: <msg>".
@@ -111,43 +112,66 @@ const errText = (e) => `エラー: ${String(e.message || e).replace(/^.*Error: /
 const discardOk = () => !dirty || confirm('未保存の変更を破棄しますか？');
 editor.addEventListener('input', () => { if (!dirty) { dirty = true; showName(); } });
 
-function setActive(row) { activeRow?.classList.remove('active'); activeRow = row; row?.classList.add('active'); }
+// key = path inside the opened folder ("dir/file.md"), used to restore the highlight after a refresh.
+function setActive(row, key = null) { activeRow?.classList.remove('active'); activeRow = row; activeKey = key; row?.classList.add('active'); }
 function showDoc(r, msg = `開きました: ${r.name}`) {
   editor.value = r.text; renderPreview();
   savedName = r.name; dirty = false; showName(); status(msg);
 }
 
 // ---- Folder tree (textContent only; items carry ids from main, never paths) ----
-function renderEntries(entries, ul) {
+function renderEntries(entries, ul, prefix = '') {
   for (const ent of entries) {
+    const key = prefix + ent.name;
     const li = document.createElement('li'), row = document.createElement('div');
     const label = (open) => { row.textContent = (ent.dir ? (open ? '▾ ' : '▸ ') : '') + ent.name; };
     row.className = 'tree-row'; row.title = ent.name; label(false);
     li.append(row); ul.append(li);
+    if (!ent.dir && key === activeKey) { activeRow = row; row.classList.add('active'); }
     let child = null;
-    row.addEventListener('click', async () => {
-      try {
-        if (!ent.dir) {
-          if (discardOk()) { showDoc(await api.openTreeFile(ent.id)); setActive(row); }
-        } else if (child) {
-          label(!child.classList.toggle('hidden'));
-        } else {
-          const entries = await api.listFolder(ent.id);
-          child = document.createElement('ul'); renderEntries(entries, child); li.append(child); label(true);
-        }
-      } catch (e) { status(errText(e), true); }
-    });
+    const toggle = async () => {
+      if (!ent.dir) {
+        if (discardOk()) { showDoc(await api.openTreeFile(ent.id)); setActive(row, key); }
+      } else if (child) {
+        const hidden = child.classList.toggle('hidden');
+        label(!hidden); expanded[hidden ? 'delete' : 'add'](key);
+      } else {
+        const entries = await api.listFolder(ent.id);
+        child = document.createElement('ul'); renderEntries(entries, child, key + '/'); li.append(child); label(true); expanded.add(key);
+      }
+    };
+    row.addEventListener('click', () => toggle().catch((e) => status(errText(e), true)));
+    // Rebuilt tree: reopen folders that were open, and the one holding the active file.
+    if (ent.dir && (expanded.has(key) || activeKey?.startsWith(key + '/'))) toggle().catch(() => expanded.delete(key));
+  }
+}
+
+function showTree(entries) {
+  const ul = document.createElement('ul'); renderEntries(entries, ul); $('tree-body').replaceChildren(ul);
+}
+async function refreshTree() { const entries = await api.refreshFolder(); if (entries) showTree(entries); }
+
+let gitRunning = false; // one git action at a time (main also enforces this)
+async function gitAction(label, fn) {
+  if (gitRunning) return;
+  gitRunning = true;
+  for (const b of document.querySelectorAll('[data-cmd="pull"], [data-cmd="publish"]')) b.disabled = true;
+  status(`${label}…`);
+  try { await fn(); } finally {
+    gitRunning = false;
+    for (const b of document.querySelectorAll('[data-cmd="pull"], [data-cmd="publish"]')) b.disabled = false;
   }
 }
 
 // ---- Commands (toolbar, pane headers, menu) ----
 async function run(cmd) {
   try {
-    if (cmd === 'new' || cmd === 'newArticle') {
+    if (cmd === 'new' || cmd === 'newArticle' || cmd === 'newArticleAs') {
       if (!discardOk()) return;
-      const r = await (cmd === 'new' ? api.newFile() : api.newArticle());
+      const r = await (cmd === 'new' ? api.newFile() : api.newArticle(cmd === 'newArticleAs' ? 'dialog' : undefined));
       if (!r) return;
-      showDoc(r, cmd === 'new' ? '新規作成' : `記事を作成しました: ${r.name}`); setActive(null);
+      showDoc(r, cmd === 'new' ? '新規作成' : `記事を作成しました: ${r.name}`); setActive(null, r.key ?? null);
+      if (cmd !== 'new') await refreshTree();
       editor.focus(); editor.setSelectionRange(r.text.length, r.text.length);
     } else if (cmd === 'open') {
       const r = discardOk() && await api.openFile();
@@ -155,15 +179,35 @@ async function run(cmd) {
     } else if (cmd === 'openFolder') {
       const r = await api.openFolder();
       if (!r) return;
-      setActive(null);
+      setActive(null); expanded.clear();
       $('tree-title').textContent = r.name;
-      const ul = document.createElement('ul'); renderEntries(r.entries, ul); $('tree-body').replaceChildren(ul);
+      showTree(r.entries);
       // LRM keeps "~" and "/" in place under direction: rtl (start-side ellipsis).
       $('folderpath').textContent = `\u200E${r.displayPath}\u200E`; $('folderpath').title = r.displayPath;
       status(`フォルダを開きました: ${r.name}`);
     } else if (cmd === 'save' || cmd === 'saveAs') {
       const r = await api[cmd](editor.value);
       if (r) { savedName = r.name; dirty = false; showName(); status(`保存しました: ${r.name}`); }
+    } else if (cmd === 'pull') {
+      await gitAction('pull 中', async () => {
+        const r = await api.pull();
+        if (!r.ok) return status(r.text, true);
+        await refreshTree();
+        // Reload the open file if it changed on disk, unless there are unsaved edits.
+        const changed = r.doc && r.doc.text !== editor.value;
+        if (changed && !dirty) showDoc(r.doc, `${r.text}（開いている記事を再読み込みしました）`);
+        else status(changed ? `${r.text}（未保存の編集があるため再読み込みしていません）` : r.text);
+      });
+    } else if (cmd === 'publish') {
+      await gitAction('公開の準備中', async () => {
+        if (dirty || savedName === 'Untitled') { // the commit must contain what is on screen
+          const s = await api.save(editor.value);
+          if (!s) return status('キャンセルしました');
+          savedName = s.name; dirty = false; showName();
+        }
+        const r = await api.publish();
+        status(r ? r.text : 'キャンセルしました', r ? !r.ok : false);
+      });
     } else if (cmd === 'togglePreview') {
       togglePane(previewPane, 'プレビュー', 'Cmd+P');
     } else if (cmd === 'toggleTerminal') {

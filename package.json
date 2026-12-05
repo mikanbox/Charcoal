@@ -6,6 +6,7 @@
   "main": "src/main.js",
   "private": true,
   "scripts": {
+    "dist": "electron-builder",
     "start": "electron .",
     "package": "node scripts/package.js",
     "postinstall": "chmod 755 node_modules/node-pty/prebuilds/darwin-*/spawn-helper"
@@ -23,6 +24,32 @@
   "devDependencies": {
     "@electron/fuses": "2.1.3",
     "@electron/packager": "20.3.1",
-    "electron": "45.6.1"
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.charcoal",
+    "productName": "Charcoal",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["package.json", "src/**/*"],
+    "asarUnpack": ["node_modules/node-pty/**"],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "target": [
+        { "target": "dmg", "arch": ["arm64"] },
+        { "target": "zip", "arch": ["arm64"] }
+      ]
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "enableCookieEncryption": true,
+      "grantFileProtocolExtraPrivileges": false,
+      "resetAdHocDarwinSignature": true
+    }
   }
 }

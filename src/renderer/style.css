@@ -53,6 +53,16 @@ button:hover { background: var(--bg-hover); }
   opacity: 0; pointer-events: none; transition: opacity 100ms;
 }
 .icon-btn:first-child::after { left: 0; transform: none; }
+/* Publish sits alone at the far right edge, set apart from the editing buttons, with a confirmation dialog behind it. */
+#publish-btn { position: relative; margin-left: 32px; color: var(--accent); border-color: var(--accent); }
+#publish-btn:hover { background: var(--accent-bg); }
+#publish-btn::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; background: var(--fg); color: var(--bg);
+  opacity: 0; pointer-events: none; transition: opacity 100ms;
+}
+#publish-btn:hover::after, #publish-btn:focus-visible::after { opacity: 1; }
+#toolbar button:disabled { opacity: .5; }
 .icon-btn:hover::after, .icon-btn:focus-visible::after { opacity: 1; }
 
 /* Panes: a header with a toggle; collapsed, only the header (a 28px strip) remains. */
