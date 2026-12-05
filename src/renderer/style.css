@@ -117,3 +117,33 @@ body.resizing iframe { pointer-events: none; }
 .tree-row { padding: 2px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-row:hover { background: var(--bg-hover); }
 .tree-row.active { background: var(--accent-bg); color: var(--accent); }
+
+/* View modes: data-view on #top is editor | split | preview | hybrid. "editor" collapses the preview pane. */
+#top[data-view="preview"] > #editor, #top[data-view="preview"] > .splitter { display: none; }
+#top[data-view="preview"] > #preview-pane { flex: 1 1 auto; border-left: 0; }
+#top[data-view="hybrid"] > #editor, #top[data-view="hybrid"] > .splitter, #top[data-view="hybrid"] > #preview-pane { display: none; }
+#hybrid { display: none; flex: 1; min-width: 0; flex-direction: column; overflow: auto; background: var(--bg); }
+#top[data-view="hybrid"] > #hybrid { display: flex; }
+.hy-frame { flex: none; display: block; width: 100%; border: 0; }
+#hy-edit {
+  flex: none; display: block; width: 100%; box-sizing: border-box; min-height: 3em; resize: none; border: 0; outline: none; overflow: hidden;
+  padding: 8px 24px 8px 21px; background: var(--bg-subtle); color: var(--fg); font: 14px/1.6 var(--mono);
+  box-shadow: inset 3px 0 0 var(--accent); /* marks the raw lines */
+}
+.hy-mirror { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+
+/* Segmented control for the view modes */
+#views { display: flex; -webkit-app-region: no-drag; }
+.seg { margin-left: -1px; border-radius: 0; padding: 3px 10px; }
+.seg:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
+.seg:last-child { border-radius: 0 6px 6px 0; }
+.seg[aria-pressed="true"] { position: relative; z-index: 1; background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+#hy-n-wrap { -webkit-app-region: no-drag; color: var(--fg-muted); font-size: 12px; white-space: nowrap; margin-left: 6px; }
+#hy-n { width: 44px; font: 12px var(--ui-font); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 2px 4px; }
+
+/* Toolbar never wraps: buttons keep their size; path, file name and status shrink first. */
+#toolbar { flex-wrap: nowrap; overflow: hidden; }
+#toolbar button, #views, #hy-n-wrap, #toolbar .sep { flex: none; white-space: nowrap; }
+#toolbar #folderpath { flex: 0 1 auto; min-width: 0; max-width: 30%; }
+#toolbar #filename, #toolbar #status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#toolbar #status { margin-left: auto; }

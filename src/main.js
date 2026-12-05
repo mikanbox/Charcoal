@@ -18,6 +18,8 @@ const TEXT_EXTS = ['.md', '.markdown', '.txt'];
 const ASSETS = new Map([
   ['/index.html', 'src/renderer/index.html'],
   ['/renderer.js', 'src/renderer/renderer.js'],
+  ['/hybrid.js', 'src/renderer/hybrid.js'],
+  ['/hybrid-core.js', 'src/renderer/hybrid-core.js'],
   ['/style.css', 'src/renderer/style.css'],
   ['/vendor/xterm.mjs', 'node_modules/@xterm/xterm/lib/xterm.mjs'],
   ['/vendor/addon-fit.mjs', 'node_modules/@xterm/addon-fit/lib/addon-fit.mjs'],
@@ -302,6 +304,11 @@ function buildMenu() {
     ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [
+      item('Editor Only', 'CmdOrCtrl+1', 'view:editor'),
+      item('Editor and Preview', 'CmdOrCtrl+2', 'view:split'),
+      item('Preview Only', 'CmdOrCtrl+3', 'view:preview'),
+      item('Hybrid', 'CmdOrCtrl+4', 'view:hybrid'),
+      { type: 'separator' },
       item('Toggle Preview', 'CmdOrCtrl+P', 'togglePreview'),
       item('Toggle Terminal', 'CmdOrCtrl+J', 'toggleTerminal'),
     ] },
